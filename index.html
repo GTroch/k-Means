@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>k-Means – Mathematik zum Nachvollziehen</title>
+<style>
+  :root{
+    --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --panel:#fff;
+    --teal:#0d9488; --teal-d:#0f766e; --teal-l:#ccfbf1;
+    --blue:#2563eb; --orange:#d97706; --purple:#9333ea; --good:#15803d; --bad:#dc2626;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:var(--ink);
+    background:#f1f5f9;line-height:1.6}
+  header.hero{background:linear-gradient(135deg,#0f172a,#134e4a);color:#fff;padding:44px 24px 52px;text-align:center}
+  header.hero h1{margin:0 0 10px;font-size:2rem}
+  header.hero p{margin:0 auto;max-width:720px;color:#cbd5e1}
+  nav{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 6px rgba(0,0,0,.05)}
+  nav .wrap{max-width:1000px;margin:0 auto;display:flex;flex-wrap:wrap;gap:4px;padding:8px 16px}
+  nav a{padding:9px 13px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600;font-size:.9rem}
+  nav a:hover{background:#f1f5f9}
+  main{max-width:1000px;margin:0 auto;padding:8px 16px 60px}
+  section{background:var(--panel);border-radius:16px;padding:28px 30px;margin:24px 0;box-shadow:0 4px 18px rgba(15,23,42,.06);border-top:5px solid var(--teal)}
+  h2{font-size:1.5rem;margin:.1em 0 .5em;display:flex;align-items:center;gap:12px}
+  h2 .num{display:inline-flex;width:36px;height:36px;border-radius:10px;align-items:center;justify-content:center;background:var(--teal);color:#fff;font-size:1.05rem}
+  h3{font-size:1.12rem;margin:1.2em 0 .3em}
+  p{margin:.5em 0}
+  .lead{font-size:1.05rem;color:#334155}
+  .muted{color:var(--muted)}
+  .formula{font-family:'Cambria Math','Times New Roman',Georgia,serif;font-size:1.15rem;background:#f8fafc;
+    border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:8px;padding:12px 16px;margin:12px 0;text-align:center;overflow-x:auto}
+  .formula i{font-style:italic}
+  .frac{display:inline-block;vertical-align:-0.6em;text-align:center;margin:0 .12em}
+  .frac>span{display:block;padding:0 .35em}
+  .frac .num{border-bottom:1.4px solid currentColor}
+  .demo{border:1px solid var(--line);border-radius:14px;padding:16px;margin:16px 0;background:#fcfefe}
+  .demo-grid{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
+  @media(max-width:760px){.demo-grid{grid-template-columns:1fr}}
+  canvas{background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none;max-width:100%;cursor:grab}
+  canvas.grabbing{cursor:grabbing}
+  .ctrl{display:flex;flex-direction:column;gap:10px;min-width:210px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button{font:inherit;font-weight:600;border:none;border-radius:8px;padding:9px 13px;cursor:pointer;background:#475569;color:#fff;transition:.15s}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.4;cursor:not-allowed;filter:none}
+  button.p{background:var(--teal)}
+  button.ghost{background:#e2e8f0;color:#334155}
+  .readout{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px 13px;font-family:'Consolas',monospace;font-size:.86rem;white-space:pre-wrap}
+  label.sl{font-size:.9rem;display:flex;flex-direction:column;gap:2px}
+  label.ck{font-size:.88rem;display:flex;gap:6px;align-items:center}
+  input[type=range]{width:100%}
+  .hint{font-size:.85rem;color:var(--muted)}
+  table.dist{width:100%;border-collapse:collapse;margin:10px 0;font-size:.92rem}
+  table.dist th,table.dist td{border:1px solid var(--line);padding:7px 9px;text-align:center}
+  table.dist th{background:#f8fafc}
+  table.dist tr.win td{background:#dcfce7;font-weight:700;color:var(--good)}
+  .tip{background:var(--teal-l);border-radius:10px;padding:12px 15px;margin:12px 0;font-size:.95rem}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:700;color:#fff}
+  .step-badge{font-size:.82rem;font-weight:700;padding:3px 10px;border-radius:6px;color:#fff}
+  footer{text-align:center;color:var(--muted);font-size:.84rem;padding:26px 16px 50px}
+  .legend{font-size:.85rem;display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+  .x{font-weight:900}
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1>k-Means – die Mathematik zum Anfassen</h1>
+  <p>Ziehe Punkte mit der Maus, sieh den Satz des Pythagoras in Aktion und führe den k-Means-Algorithmus Schritt für Schritt selbst aus. Begleitend zum Erklärdokument „k-Means – Mathematische Grundlagen“.</p>
+</header>
+
+<nav><div class="wrap">
+  <a href="#idee">Idee</a>
+  <a href="#abstand">1 · Abstand (Pythagoras)</a>
+  <a href="#zuordnung">2 · Zuordnung</a>
+  <a href="#zyklus">3 · k-Means-Zyklus</a>
+  <a href="#fazit">Zusammenfassung</a>
+</div></nav>
+
+<main>
+
+<section id="idee">
+  <h2>Die Grundidee von k-Means</h2>
+  <p class="lead">k-Means teilt unbeschriftete Datenpunkte selbstständig in <strong>k Gruppen (Cluster)</strong> ein. Das Verfahren wiederholt dazu abwechselnd zwei Schritte, bis sich nichts mehr ändert:</p>
+  <p><span class="pill" style="background:var(--teal)">① Zuordnen</span> &nbsp;Jeder Punkt kommt zum <em>nächstgelegenen</em> Zentrum. &nbsp;&nbsp;<span class="pill" style="background:var(--orange)">② Verschieben</span> &nbsp;Jedes Zentrum rückt in den <em>Mittelwert</em> seiner Punkte.</p>
+  <div class="tip">Beide Schritte beruhen auf einfacher Mathematik: dem <strong>euklidischen Abstand</strong> (Schritt ①) und dem <strong>Mittelwert</strong> (Schritt ②). Genau diese beiden Bausteine kannst du unten selbst ausprobieren.</div>
+</section>
+
+<!-- ===== 1 ABSTAND ===== -->
+<section id="abstand">
+  <h2><span class="num">1</span> Der Abstand zweier Punkte – Satz des Pythagoras</h2>
+  <p>Der Abstand zwischen zwei Punkten <i>P</i> und <i>C</i> ist die <strong>Hypotenuse</strong> eines rechtwinkligen Dreiecks. Die Katheten sind der waagerechte Abstand Δx und der senkrechte Abstand Δy:</p>
+  <div class="formula"><i>d</i>(<i>P</i>,<i>C</i>) = &radic;( Δx<sup>2</sup> + Δy<sup>2</sup> ) = &radic;( (<i>p</i><sub>1</sub>−<i>c</i><sub>1</sub>)<sup>2</sup> + (<i>p</i><sub>2</sub>−<i>c</i><sub>2</sub>)<sup>2</sup> )</div>
+  <div class="demo">
+    <h3>Zieh die Punkte und beobachte, wie sich <i>d</i> berechnet</h3>
+    <div class="demo-grid">
+      <canvas id="pyCanvas" width="470" height="380"></canvas>
+      <div class="ctrl">
+        <p class="hint">Ziehe den blauen Punkt <b>P</b> und das grüne Zentrum <b>C</b> mit der Maus. Die Werte rasten auf ganze Zahlen ein, damit du gut mitrechnen kannst.</p>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--blue)"></span>Punkt P</span>
+          <span><span class="dot" style="background:var(--teal)"></span>Zentrum C</span>
+        </div>
+        <div class="readout" id="pyOut">…</div>
+        <button class="ghost" id="pyReset">Zurücksetzen</button>
+        <p class="hint">Grün = Δx (waagerecht), Orange = Δy (senkrecht), Schwarz = Abstand d (Hypotenuse).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 2 ZUORDNUNG ===== -->
+<section id="zuordnung">
+  <h2><span class="num">2</span> Zuordnung: Welches Zentrum ist am nächsten?</h2>
+  <p>Im <strong>Zuordnungsschritt</strong> berechnet k-Means den Abstand eines Punktes zu <em>jedem</em> Zentrum und wählt das mit dem kleinsten Wert. Ziehe unten den Punkt <i>P</i> oder die drei Zentren und sieh in der Tabelle, welches gewinnt.</p>
+  <div class="demo">
+    <div class="demo-grid">
+      <canvas id="asCanvas" width="470" height="380"></canvas>
+      <div class="ctrl">
+        <div class="legend">
+          <span><span class="dot" style="background:var(--blue)"></span>P</span>
+          <span><span class="x" style="color:var(--teal)">✕</span> C₁</span>
+          <span><span class="x" style="color:var(--orange)">✕</span> C₂</span>
+          <span><span class="x" style="color:var(--purple)">✕</span> C₃</span>
+        </div>
+        <table class="dist" id="asTable">
+          <thead><tr><th>Zentrum</th><th>Δx</th><th>Δy</th><th>d = √(Δx²+Δy²)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="readout" id="asOut">…</div>
+        <button class="ghost" id="asReset">Beispiel aus dem Dokument</button>
+        <p class="hint">Die durchgezogene Linie führt zum nächsten Zentrum (kleinstes d), die gestrichelten zu den übrigen.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 3 ZYKLUS ===== -->
+<section id="zyklus">
+  <h2><span class="num">3</span> Der k-Means-Zyklus – du steuerst jeden Schritt</h2>
+  <p>Jetzt kommt beides zusammen. Führe die beiden Schritte <strong>einzeln</strong> aus und beobachte, wie sich Zuordnung und Zentren abwechselnd verändern. Der nächste fällige Schritt ist immer hervorgehoben.</p>
+  <div class="demo">
+    <div class="demo-grid">
+      <canvas id="kmCanvas" width="470" height="400"></canvas>
+      <div class="ctrl">
+        <div class="row">
+          <span class="hint">Nächster Schritt:</span> <span class="step-badge" id="kmPhase" style="background:var(--teal)">① Zuordnen</span>
+        </div>
+        <div class="row">
+          <button class="p" id="kmAssign">① Zuordnen</button>
+          <button class="p" id="kmMove" style="background:var(--orange)" disabled>② Verschieben</button>
+        </div>
+        <div class="row">
+          <button class="ghost" id="kmAuto">Auto-Lauf</button>
+          <button class="ghost" id="kmData">Neue Daten</button>
+          <button class="ghost" id="kmCent">Zentren neu</button>
+        </div>
+        <label class="sl">Anzahl Cluster k = <span id="kmKv">3</span>
+          <input type="range" id="kmK" min="2" max="4" step="1" value="3"></label>
+        <label class="ck"><input type="checkbox" id="kmLines" checked> Abstandslinien anzeigen</label>
+        <div class="readout" id="kmOut">…</div>
+        <p class="hint">Schritt ① nutzt den <b>Abstand</b>, Schritt ② den <b>Mittelwert</b> – die Rechnung siehst du im schwarzen Feld.</p>
+      </div>
+    </div>
+  </div>
+  <div class="tip"><strong>Beobachtung:</strong> Nach einigen Runden ändert der Zuordnungsschritt nichts mehr und die Zentren bleiben stehen – das Verfahren ist <em>konvergiert</em>.</div>
+</section>
+
+<section id="fazit">
+  <h2>Zusammenfassung</h2>
+  <p>k-Means besteht aus nur zwei mathematischen Bausteinen, die sich abwechselnd wiederholen:</p>
+  <div class="formula" style="text-align:left">
+    <strong>① Zuordnen</strong> – kleinster Abstand: &nbsp; <i>d</i>(<i>P</i>,<i>C</i>) = &radic;( (<i>p</i><sub>1</sub>−<i>c</i><sub>1</sub>)<sup>2</sup> + (<i>p</i><sub>2</sub>−<i>c</i><sub>2</sub>)<sup>2</sup> )<br>
+    <strong>② Verschieben</strong> – Mittelwert: &nbsp; <i>μ</i> = <span class="frac"><span class="num">1</span><span>|<i>C</i>|</span></span> · <span style="font-size:1.2em">Σ</span> <i>x</i>&nbsp;&nbsp;(über alle Punkte des Clusters)
+  </div>
+  <p class="muted">Für die Frage „welches Zentrum ist näher?“ genügt sogar der Vergleich der Werte unter der Wurzel – die Wurzel ändert die Reihenfolge nicht.</p>
+</section>
+
+</main>
+
+<footer>
+  Interaktives Lernwerkzeug zu den mathematischen Grundlagen von k-Means · Informatik 11. Klasse.<br>
+  Grundlage: „So lernen Maschinen!“ (Seegerer, Michaeli, Romeike · computingeducation.de) sowie das Erklärdokument „k-Means – Mathematische Grundlagen“.
+</footer>
+
+<script>
+"use strict";
+function fmt(x,d){ return x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+
+/* Generic grid mapper */
+function Grid(cv, xmax, ymax, m){
+  const W=cv.width, H=cv.height;
+  return {
+    W,H,m,xmax,ymax,
+    sx:x=> m + x/xmax*(W-2*m),
+    sy:y=> H-m - y/ymax*(H-2*m),
+    ix:px=> (px-m)/(W-2*m)*xmax,
+    iy:py=> (H-m-py)/(H-2*m)*ymax
+  };
+}
+function drawGrid(ctx,g){
+  ctx.clearRect(0,0,g.W,g.H);
+  ctx.strokeStyle='#eef2f7'; ctx.lineWidth=1; ctx.fillStyle='#94a3b8'; ctx.font='11px sans-serif';
+  for(let x=0;x<=g.xmax;x++){ ctx.beginPath();ctx.moveTo(g.sx(x),g.sy(0));ctx.lineTo(g.sx(x),g.sy(g.ymax));ctx.stroke();
+    ctx.fillText(x, g.sx(x)-3, g.sy(0)+15); }
+  for(let y=0;y<=g.ymax;y++){ ctx.beginPath();ctx.moveTo(g.sx(0),g.sy(y));ctx.lineTo(g.sx(g.xmax),g.sy(y));ctx.stroke();
+    if(y>0) ctx.fillText(y, g.sx(0)-15, g.sy(y)+4); }
+  ctx.strokeStyle='#94a3b8';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(g.sx(0),g.sy(0));ctx.lineTo(g.sx(g.xmax),g.sy(0));ctx.stroke();
+  ctx.beginPath();ctx.moveTo(g.sx(0),g.sy(0));ctx.lineTo(g.sx(0),g.sy(g.ymax));ctx.stroke();
+}
+/* pointer helper: returns data-space coords */
+function evtData(cv,g,e){
+  const r=cv.getBoundingClientRect();
+  const px=(e.clientX-r.left)*(cv.width/r.width);
+  const py=(e.clientY-r.top)*(cv.height/r.height);
+  return {x:g.ix(px), y:g.iy(py), px, py};
+}
+function attachDrag(cv,g,handles,onChange,snap){
+  let drag=null;
+  function pick(e){
+    const d=evtData(cv,g,e);
+    let best=null,bd=16;
+    handles.forEach(h=>{ const dd=Math.hypot(g.sx(h.x)-d.px, g.sy(h.y)-d.py); if(dd<bd){bd=dd;best=h;} });
+    return best;
+  }
+  cv.addEventListener('pointerdown',e=>{ drag=pick(e); if(drag){cv.classList.add('grabbing');cv.setPointerCapture(e.pointerId);} });
+  cv.addEventListener('pointermove',e=>{ if(!drag)return;
+    const d=evtData(cv,g,e);
+    let x=d.x, y=d.y;
+    if(snap){ x=Math.round(x); y=Math.round(y); }
+    x=Math.max(0,Math.min(g.xmax,x)); y=Math.max(0,Math.min(g.ymax,y));
+    drag.x=x; drag.y=y; onChange();
+  });
+  cv.addEventListener('pointerup',()=>{drag=null;cv.classList.remove('grabbing');});
+  cv.addEventListener('pointerleave',()=>{drag=null;cv.classList.remove('grabbing');});
+}
+
+/* ========== 1 · PYTHAGORAS ========== */
+(function(){
+  const cv=document.getElementById('pyCanvas'), ctx=cv.getContext('2d');
+  const g=Grid(cv,8,8,34);
+  const P={x:5,y:6,color:'#2563eb'}, C={x:2,y:2,color:'#0d9488'};
+  const out=document.getElementById('pyOut');
+  function draw(){
+    drawGrid(ctx,g);
+    const corner={x:P.x,y:C.y};
+    // legs
+    ctx.strokeStyle='#0d9488';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(g.sx(C.x),g.sy(C.y));ctx.lineTo(g.sx(corner.x),g.sy(corner.y));ctx.stroke();
+    ctx.strokeStyle='#d97706';
+    ctx.beginPath();ctx.moveTo(g.sx(corner.x),g.sy(corner.y));ctx.lineTo(g.sx(P.x),g.sy(P.y));ctx.stroke();
+    // hypotenuse
+    ctx.strokeStyle='#1e293b';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(g.sx(C.x),g.sy(C.y));ctx.lineTo(g.sx(P.x),g.sy(P.y));ctx.stroke();
+    // right-angle marker
+    if(P.x!==C.x && P.y!==C.y){
+      const s=9, dirx=Math.sign(C.x-P.x), diry=Math.sign(C.y-P.y);
+      ctx.strokeStyle='#94a3b8';ctx.lineWidth=1.4;
+      ctx.strokeRect(g.sx(corner.x)+ (dirx<0?-s:0), g.sy(corner.y)+(diry<0?0:-s), s, s);
+    }
+    // points
+    [P,C].forEach(pt=>{ ctx.fillStyle=pt.color;ctx.beginPath();ctx.arc(g.sx(pt.x),g.sy(pt.y),8,0,7);ctx.fill();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(g.sx(pt.x),g.sy(pt.y),3,0,7);ctx.fill(); });
+    ctx.fillStyle='#2563eb';ctx.font='bold 13px sans-serif';ctx.fillText('P ('+P.x+' | '+P.y+')', g.sx(P.x)+12, g.sy(P.y)-8);
+    ctx.fillStyle='#0d9488';ctx.fillText('C ('+C.x+' | '+C.y+')', g.sx(C.x)+12, g.sy(C.y)+18);
+    // readout
+    const dx=P.x-C.x, dy=P.y-C.y, d=Math.hypot(dx,dy);
+    out.textContent =
+      'Δx = '+P.x+' − '+C.x+' = '+dx+'\n'+
+      'Δy = '+P.y+' − '+C.y+' = '+dy+'\n'+
+      'd = √('+dx+'² + '+dy+'²)\n'+
+      '  = √('+(dx*dx)+' + '+(dy*dy)+') = √'+(dx*dx+dy*dy)+'\n'+
+      '  ≈ '+fmt(d,2);
+  }
+  attachDrag(cv,g,[P,C],draw,true);
+  document.getElementById('pyReset').addEventListener('click',()=>{P.x=5;P.y=6;C.x=2;C.y=2;draw();});
+  draw();
+})();
+
+/* ========== 2 · ZUORDNUNG ========== */
+(function(){
+  const cv=document.getElementById('asCanvas'), ctx=cv.getContext('2d');
+  const g=Grid(cv,6,6,34);
+  const P={x:2,y:3,color:'#2563eb',name:'P'};
+  const Cs=[{x:1,y:1,color:'#0d9488',name:'C₁'},{x:5,y:4,color:'#d97706',name:'C₂'},{x:4,y:5,color:'#9333ea',name:'C₃'}];
+  const tbody=document.querySelector('#asTable tbody');
+  const out=document.getElementById('asOut');
+  function draw(){
+    drawGrid(ctx,g);
+    // find nearest
+    let best=0,bd=1e9;
+    Cs.forEach((c,i)=>{ const d=dist(P,c); if(d<bd){bd=d;best=i;} });
+    // lines
+    Cs.forEach((c,i)=>{
+      ctx.strokeStyle=i===best?c.color:'#cbd5e1';
+      ctx.lineWidth=i===best?3:1.6;
+      ctx.setLineDash(i===best?[]:[5,5]);
+      ctx.beginPath();ctx.moveTo(g.sx(P.x),g.sy(P.y));ctx.lineTo(g.sx(c.x),g.sy(c.y));ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    // centroids as X
+    Cs.forEach(c=>{ ctx.strokeStyle=c.color;ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(g.sx(c.x)-8,g.sy(c.y)-8);ctx.lineTo(g.sx(c.x)+8,g.sy(c.y)+8);
+      ctx.moveTo(g.sx(c.x)+8,g.sy(c.y)-8);ctx.lineTo(g.sx(c.x)-8,g.sy(c.y)+8);ctx.stroke();
+      ctx.fillStyle=c.color;ctx.font='bold 12px sans-serif';ctx.fillText(c.name+' ('+c.x+'|'+c.y+')',g.sx(c.x)+11,g.sy(c.y)-9);
+    });
+    // point P
+    ctx.fillStyle=P.color;ctx.beginPath();ctx.arc(g.sx(P.x),g.sy(P.y),8,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(g.sx(P.x),g.sy(P.y),3,0,7);ctx.fill();
+    ctx.fillStyle=P.color;ctx.font='bold 13px sans-serif';ctx.fillText('P ('+P.x+'|'+P.y+')',g.sx(P.x)+11,g.sy(P.y)+18);
+    // table
+    tbody.innerHTML='';
+    Cs.forEach((c,i)=>{
+      const dx=P.x-c.x, dy=P.y-c.y, d=Math.hypot(dx,dy);
+      const tr=document.createElement('tr'); if(i===best)tr.className='win';
+      tr.innerHTML='<td style="color:'+c.color+';font-weight:700">'+c.name+'</td><td>'+dx+'</td><td>'+dy+'</td><td>√'+(dx*dx+dy*dy)+' ≈ '+fmt(d,2)+'</td>';
+      tbody.appendChild(tr);
+    });
+    out.textContent='P wird '+Cs[best].name+' zugeordnet\n(kleinster Abstand d ≈ '+fmt(bd,2)+').';
+  }
+  attachDrag(cv,g,[P,...Cs],draw,true);
+  document.getElementById('asReset').addEventListener('click',()=>{
+    P.x=2;P.y=3;Cs[0].x=1;Cs[0].y=1;Cs[1].x=5;Cs[1].y=4;Cs[2].x=4;Cs[2].y=5;draw();});
+  draw();
+})();
+
+/* ========== 3 · k-MEANS ZYKLUS ========== */
+(function(){
+  const cv=document.getElementById('kmCanvas'), ctx=cv.getContext('2d');
+  const g=Grid(cv,10,10,34);
+  const COL=['#0d9488','#d97706','#9333ea','#2563eb'];
+  const kEl=document.getElementById('kmK'), kV=document.getElementById('kmKv');
+  const phaseEl=document.getElementById('kmPhase'), out=document.getElementById('kmOut');
+  const bAssign=document.getElementById('kmAssign'), bMove=document.getElementById('kmMove');
+  const linesEl=document.getElementById('kmLines');
+  let pts=[], cents=[], iter=0, phase='assign', converged=false, timer=null, lastMsg='';
+
+  function rnd(a,b){return a+Math.random()*(b-a);}
+  function gauss(){return (Math.random()+Math.random()+Math.random()-1.5);}
+  function genData(){
+    pts=[];
+    const blobs=[[2.5,3],[7,3],[4.5,7.5],[8,8]];
+    const nb=3+Math.floor(Math.random()*2);
+    for(let b=0;b<nb;b++){ const c=blobs[b%blobs.length];
+      for(let i=0;i<14;i++) pts.push({x:Math.max(0,Math.min(10,c[0]+gauss()*1.1)), y:Math.max(0,Math.min(10,c[1]+gauss()*1.1)), c:-1}); }
+    initCents();
+  }
+  function initCents(){
+    const k=parseInt(kEl.value); cents=[];
+    for(let i=0;i<k;i++){ const p=pts[Math.floor(Math.random()*pts.length)];
+      cents.push({x:p.x+gauss()*0.3, y:p.y+gauss()*0.3}); }
+    pts.forEach(p=>p.c=-1);
+    iter=0; phase='assign'; converged=false; lastMsg='Bereit. Beginne mit Schritt ① Zuordnen.';
+    syncButtons(); draw();
+  }
+  function assign(){
+    let changed=false;
+    pts.forEach(p=>{ let best=0,bd=1e9;
+      cents.forEach((c,i)=>{ const d=(p.x-c.x)**2+(p.y-c.y)**2; if(d<bd){bd=d;best=i;} });
+      if(p.c!==best){changed=true;p.c=best;} });
+    if(!changed && iter>0){ converged=true; lastMsg='Keine Zuordnung hat sich geändert → das Verfahren ist konvergiert.'; }
+    else { phase='move'; lastMsg='Schritt ① fertig: jeder Punkt ist beim nächsten Zentrum. Jetzt Schritt ② Verschieben.'; }
+    syncButtons(); draw();
+  }
+  function move(){
+    const lines=[];
+    cents.forEach((c,i)=>{ let sx=0,sy=0,n=0;
+      pts.forEach(p=>{ if(p.c===i){sx+=p.x;sy+=p.y;n++;} });
+      if(n>0){ c.x=sx/n; c.y=sy/n; lines.push('  '+labelC(i)+': ('+fmt(sx/n,2)+' | '+fmt(sy/n,2)+')  aus '+n+' Punkten'); }
+      else lines.push('  '+labelC(i)+': (leer)'); });
+    iter++; phase='assign';
+    lastMsg='Schritt ② fertig: neue Zentren (Mittelwert):\n'+lines.join('\n')+'\nJetzt wieder ① Zuordnen.';
+    syncButtons(); draw();
+  }
+  function labelC(i){ return 'Zentrum '+(i+1); }
+  function syncButtons(){
+    bAssign.disabled = (phase!=='assign')||converged;
+    bMove.disabled   = (phase!=='move')||converged;
+    if(converged){ phaseEl.textContent='✓ konvergiert'; phaseEl.style.background='#15803d'; }
+    else if(phase==='assign'){ phaseEl.textContent='① Zuordnen'; phaseEl.style.background='#0d9488'; }
+    else { phaseEl.textContent='② Verschieben'; phaseEl.style.background='#d97706'; }
+  }
+  function draw(){
+    drawGrid(ctx,g);
+    // distance lines (after assign)
+    if(linesEl.checked && phase==='move' && !converged){
+      pts.forEach(p=>{ if(p.c<0)return; const c=cents[p.c];
+        ctx.strokeStyle='rgba(100,116,139,.35)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(g.sx(p.x),g.sy(p.y));ctx.lineTo(g.sx(c.x),g.sy(c.y));ctx.stroke(); });
+    }
+    if(linesEl.checked && converged){
+      pts.forEach(p=>{ if(p.c<0)return; const c=cents[p.c];
+        ctx.strokeStyle='rgba(100,116,139,.25)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(g.sx(p.x),g.sy(p.y));ctx.lineTo(g.sx(c.x),g.sy(c.y));ctx.stroke(); });
+    }
+    // points
+    pts.forEach(p=>{ ctx.fillStyle=p.c<0?'#94a3b8':COL[p.c]; ctx.globalAlpha=.85;
+      ctx.beginPath();ctx.arc(g.sx(p.x),g.sy(p.y),5,0,7);ctx.fill();ctx.globalAlpha=1; });
+    // centroids
+    cents.forEach((c,i)=>{ ctx.strokeStyle=COL[i];ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(g.sx(c.x)-9,g.sy(c.y)-9);ctx.lineTo(g.sx(c.x)+9,g.sy(c.y)+9);
+      ctx.moveTo(g.sx(c.x)+9,g.sy(c.y)-9);ctx.lineTo(g.sx(c.x)-9,g.sy(c.y)+9);ctx.stroke();
+      ctx.fillStyle='#fff';ctx.strokeStyle='#1e293b';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(g.sx(c.x),g.sy(c.y),3,0,7);ctx.fill();ctx.stroke(); });
+    kV.textContent=kEl.value;
+    out.textContent='Iteration: '+iter+'   |   '+(converged?'Status: konvergiert':'nächster Schritt: '+(phase==='assign'?'① Zuordnen':'② Verschieben'))+'\n'+lastMsg;
+  }
+  bAssign.addEventListener('click',assign);
+  bMove.addEventListener('click',move);
+  document.getElementById('kmData').addEventListener('click',()=>{ if(timer){clearInterval(timer);timer=null;document.getElementById('kmAuto').textContent='Auto-Lauf';} genData(); });
+  document.getElementById('kmCent').addEventListener('click',()=>{ if(timer){clearInterval(timer);timer=null;document.getElementById('kmAuto').textContent='Auto-Lauf';} initCents(); });
+  kEl.addEventListener('input',()=>{ initCents(); });
+  linesEl.addEventListener('change',draw);
+  document.getElementById('kmAuto').addEventListener('click',function(){
+    if(timer){clearInterval(timer);timer=null;this.textContent='Auto-Lauf';return;}
+    const btn=this;btn.textContent='Stopp';
+    timer=setInterval(()=>{ if(converged){clearInterval(timer);timer=null;btn.textContent='Auto-Lauf';return;}
+      if(phase==='assign')assign(); else move(); },800);
+  });
+  genData();
+})();
+</script>
+</body>
+</html>
